@@ -76,10 +76,15 @@ Postings with these are skipped.
 - PhD / Research Scientist
 
 ## Filters
-- Location: Israel (hybrid / remote OK)
+- Location: Israel, on-site or hybrid in one of the cities below
+- Cities: Tel Aviv, Ramat Gan, Givatayim, Bnei Brak, Petah Tikva, Givat Shmuel, Kiryat Ono, Or Yehuda, Yehud, Rosh HaAyin, Holon, Bat Yam, Rishon LeZion, Rehovot, Yavne, Ness Ziona, Lod, Airport City, Herzliya, Ramat HaSharon, Ra'anana, Kfar Saba, Hod HaSharon, Netanya
 - Seniority: junior to mid (0–5 years)
 - Max job age (days): 7
 - Unknown posting date: exclude
+- Jobify roles: מנתח מערכות, מנהל תפעול, מהנדס תעשייה וניהול, מנהל פרויקט IT, מנהל פרויקט עסקי (the roles in the Jobify "My jobs" feed, used for one Jobify query a run)
+- JobNet categories: profid=1586 (AI), subprofid=1590 (מטמיע AI), subprofid=1592 (מנהל פרויקטים AI), subprofid=1447 (אוטומציה), subprofid=723 (אינטגרציה), subprofid=1394 (מפתח כלי אינטגרציה), subprofid=1350 (מנתח מערכות), subprofid=971 (מנתח מערכות), subprofid=796 (הדרכה / הטמעה / יישום), subprofid=869 (יישום / הטמעת מערכות), subprofid=952 (מנהל / מומחה IT), subprofid=974 (מערכות מידע), subprofid=1509 (מנהל תפעול), subprofid=906 (מהנדס תעשייה וניהול), subprofid=681 (CRM), subprofid=684 (ERP) (JobNet browse categories; the full list with IDs is at jobnet.co.il/AllCategories)
+
+"Cities" lists the allowed job locations: only postings in these cities are kept (a posting with several locations passes if any one is listed). Add or remove cities freely; delete the line to allow anywhere in Israel.
 
 Change "Max job age" to any number of days (e.g. 3, 10). "Unknown posting date" can be `exclude` (strict: only jobs with a confirmed date) or `include` (keep them, marked "date unknown").
 

@@ -11,8 +11,8 @@ CV ─────────────► extractor ─► cv_profile ─┴
                                                              ▼
 LEAD AGENT (agent_prompt.md)
   ├─ builds queries for each board from keywords.md
-  ├─ 6 board subagents in parallel (subagent_board_prompt.md)
-  │    linkedin · indeed · alljobs · drushim · jobmaster · career_pages
+  ├─ 8 board subagents in parallel (subagent_board_prompt.md)
+  │    linkedin · indeed · alljobs · drushim · jobmaster · jobify · jobnet · career_pages
   │    search → open postings → requirements, posted date, apply link
   ├─ merge, remove duplicates, skip seen jobs, keep only jobs from the last N days
   ├─ CV-fit gate: every must-have needs a matching CV line (+ seniority, degree, location, role fit)
@@ -53,7 +53,7 @@ No API keys, Python or other installs are needed. Claude is the LLM, and everyth
 
    This creates `profiles/jd_profile.md`, `profiles/cv_profile.md` and a fresh `keywords.md`.
 
-7. **Review `keywords.md`.** Remove terms you don't want (or disable them with `~`), add your own under `## My additions`, and set the **Filters**: location, seniority, `Max job age (days)`, and `Unknown posting date`.
+7. **Review `keywords.md`.** Remove terms you don't want (or disable them with `~`), add your own under `## My additions`, and set the **Filters**: location, allowed cities, seniority, `Max job age (days)`, and `Unknown posting date`.
 
 8. **Do a test run.** In the Claude session, send:
    > Run the lead agent in agent_prompt.md once now and email the results to me.
@@ -84,7 +84,7 @@ How cloud mode works:
 ### Cloud network access (required)
 Cloud environments start with **limited** network access, so the job boards are blocked (`CONNECT tunnel failed, response 403` / `getaddrinfo ENOTFOUND`) and every board comes back empty. To fix it, go to claude.ai/code, open the cloud environment the routine uses, and under **Network access** choose:
 - **Full**: simplest, since the career-pages board visits company sites that change every day, or
-- **Custom**, allowing at least: `linkedin.com`, `il.linkedin.com`, `il.indeed.com`, `alljobs.co.il`, `drushim.co.il`, `jobmaster.co.il`, `jobify360.co.il` (the mirror the boards' full text comes from), `boards-api.greenhouse.io`, `job-boards.greenhouse.io`, `job-boards.eu.greenhouse.io`, `jobs.lever.co`, `jobs.workable.com`, `apply.workable.com`, `smartrecruiters.com`, `builtin.com`, `jobs.tlv.partners`, `careers.grovevc.com`, `jobs.detroit.vc`.
+- **Custom**, allowing at least: `linkedin.com`, `il.linkedin.com`, `il.indeed.com`, `alljobs.co.il`, `drushim.co.il`, `jobmaster.co.il`, `jobify360.co.il` (a board of its own, and the mirror the other boards' full text comes from), `jobkarov.com`, `jobnet.co.il`, `boards-api.greenhouse.io`, `job-boards.greenhouse.io`, `job-boards.eu.greenhouse.io`, `jobs.lever.co`, `jobs.workable.com`, `apply.workable.com`, `smartrecruiters.com`, `builtin.com`, `jobs.tlv.partners`, `careers.grovevc.com`, `jobs.detroit.vc`.
 
 Each cloud run checks the network first (`agent_prompt.md` section 0d). If every board is blocked, it skips the search and sends an email marked "⚠ network blocked".
 

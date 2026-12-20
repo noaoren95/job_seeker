@@ -7,7 +7,7 @@ Architecture:
 main agent (this file)
   ├─ reads keywords.md, builds queries for each board
   ├─ spawns one board subagent per job board IN PARALLEL  (subagent_board_prompt.md)
-  │     linkedin · indeed · alljobs · drushim · jobmaster · career_pages
+  │     linkedin · indeed · alljobs · drushim · jobmaster · jobify · jobnet · career_pages
   │     each: search → fetch postings → extract requirements → runs/<date>/<board>.json
   ├─ merges + dedupes candidates
   ├─ CV-fit gate + scoring (here only, so every job is judged the same way)
@@ -61,7 +61,7 @@ One email per day. Before searching, check Gmail (`search_threads`) for a messag
 ## 0d. Network check (cloud runs only, right after 0c)
 A cloud routine runs behind a proxy that only lets through the domains allowed in its environment's network settings. A blocked host shows up as `curl: (56) CONNECT tunnel failed, response 403` or as WebFetch `getaddrinfo ENOTFOUND`. Check this once, before spawning anything:
 ```bash
-for h in www.linkedin.com il.indeed.com www.alljobs.co.il www.drushim.co.il www.jobmaster.co.il jobify360.co.il boards-api.greenhouse.io jobs.lever.co jobs.workable.com; do
+for h in www.linkedin.com il.indeed.com www.alljobs.co.il www.drushim.co.il www.jobmaster.co.il jobify360.co.il www.jobnet.co.il boards-api.greenhouse.io jobs.lever.co jobs.workable.com; do
   c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "https://$h/"); echo "$h $c"
 done
 ```
@@ -74,19 +74,21 @@ A host is **blocked** when the code is `000` (no response). Any HTTP code (200, 
 For each board, build 3–4 queries from enabled terms:
 - Pair 2–3 **Core ATS** terms (including `[core]` additions), sometimes adding one **CV strength** or one **Title**. Never search a title alone.
 - Rotate combinations from day to day (based on the date) so coverage grows.
-- Hebrew boards (AllJobs, Drushim, JobMaster) get at least one Hebrew query; Indeed gets a mix (one Hebrew, the rest English) (e.g. `AI אוטומציה אינטגרציות`, `מיישם AI`, `סוכני AI`).
+- Hebrew boards (AllJobs, Drushim, JobMaster, Jobify) get at least one Hebrew query; Jobify also gets one query built from the `Jobify roles` line in `keywords.md` (pair one role with one Core ATS term); Indeed gets a mix (one Hebrew, the rest English) (e.g. `AI אוטומציה אינטגרציות`, `מיישם AI`, `סוכני AI`).
+- JobNet has no keyword search: give it the `JobNet categories` line from `keywords.md` along with its queries (one Hebrew, the rest English); the subagent browses those categories and uses the queries to pick relevant titles.
 
 ## 2. Spawn board subagents (parallel, one message)
-Read `Max job age (days)` and `Unknown posting date` from the **Filters** section of `keywords.md` (defaults if missing: 7 and `exclude`).
-Spawn 6 subagents, one per board, in a single message so they run at the same time. Each prompt =
-the contents of `subagent_board_prompt.md` + the board name + its queries + the Exclude terms + today's date + `max_age_days` + `unknown_date` + (cloud runs) the blocked hosts from 0d, which the subagent must not fetch.
-Boards: `linkedin`, `indeed`, `alljobs`, `drushim`, `jobmaster`, `career_pages`.
+Read `Max job age (days)`, `Unknown posting date` and `Cities` from the **Filters** section of `keywords.md` (defaults if missing: 7, `exclude`, and no city limit).
+Spawn 8 subagents, one per board, in a single message so they run at the same time. Each prompt =
+the contents of `subagent_board_prompt.md` + the board name + its queries + the Exclude terms + today's date + `max_age_days` + `unknown_date` + `cities` + (cloud runs) the blocked hosts from 0d, which the subagent must not fetch.
+Boards: `linkedin`, `indeed`, `alljobs`, `drushim`, `jobmaster`, `jobify`, `jobnet`, `career_pages`.
 Before spawning, write the combined seen list into `seen_jobs.json` in the working folder so the subagents skip those URLs (in a cloud run this local copy is never uploaded back; in a local run it becomes the merged list).
 As each subagent returns, log `board_done` (or `board_failed` if it errored or `runs/<date>/<board>.json` is missing). 📍 When all are back: `02_boards_done.json` with the per-board counts.
 
 ## 3. Merge
 - Read `runs/<date>/*.json`. Dedupe the same role across boards (same company + similar title); keep the URL with the most complete text and record all sources.
-- Drop anything already in the seen list, closed, or not in Israel/remote.
+- Drop anything already in the seen list, closed, or not in Israel.
+- **City gate:** when `Cities` is set, drop any posting whose location is not one of those cities. Match Hebrew and English spellings (e.g. תל אביב / Tel Aviv-Yafo, רמת גן, פתח תקווה, ראשון לציון, נס ציונה, הרצליה פיתוח, כפר סבא, רעננה). A posting with several locations passes if any one is on the list. Fully remote postings and ones with no stated city are dropped. Record dropped postings as `status: "rejected"` with reason `location`.
 - **Freshness gate (applied again here):** drop any posting whose `posted` date is more than `max_age_days` days before today. If `posted` is `unknown`, drop it when `unknown_date` is `exclude`; when it is `include`, keep it and show "date unknown" on its card. Record dropped postings as `status: "stale"` in `seen_jobs.json` only when their date is known (unknown-date ones may appear again with a date later).
 
 ## 4. CV-fit gate (hard, all must pass)
@@ -96,7 +98,7 @@ For each posting's **must-have** list:
    - Don't stretch: a required language/platform the CV doesn't mention (e.g. TypeScript, Java, Kubernetes, Salesforce/ERP expertise) is not backed.
 2. **Seniority**: work out the total years of experience from the dates in `cv.md`. REJECT if the posting needs clearly more (e.g. 8+ years) or a Staff/Principal/Director level, or if a specific required experience type exceeds what the CV shows (e.g. "5+ yrs software engineering" when the CV has no software-engineer role).
 3. **Degree**: compare with the degree in `cv.md`. REJECT if the posting strictly requires a different degree field or a higher degree (MSc/PhD).
-4. **Location**: Israel or remote-from-Israel.
+4. **Location**: in one of the `Cities` from `keywords.md` (see the city gate in step 3).
 5. **Role fit**: overlaps with AI solutions / agents / integrations / automation / operations / technical customer-facing. REJECT pure sales, research, or unrelated roles.
 
 ## 5. Score (only jobs that pass the gate), 0–10
@@ -113,7 +115,7 @@ Log `merged` and `gated`. 📍 `03_scored.json` with the counts.
   - **Cloud run:** write them to `state/seen/<date>.json` as `{"seen": [...]}` (same entry format as `seen_jobs.json`), and upload it to Drive `state/seen/`. For a retry, use `<date>_retry.json`.
 - Write `rejected_log.md` with this run's rejected/low-score jobs: title, company, URL, one-line reason. Local: overwrite it. Cloud: upload it as `runs/<date>/rejected_log.md`.
 - Save a copy of the email HTML to `runs/<date>/email.html` and a summary to `runs/<date>/results.md`.
-- **Cloud run push:** upload to Drive `runs/<date>/`: `results.md`, `email.html`, `rejected_log.md`, `run_log.jsonl` and the six `<board>.json` files (skip ones already there). Log `finish` before uploading `run_log.jsonl`.
+- **Cloud run push:** upload to Drive `runs/<date>/`: `results.md`, `email.html`, `rejected_log.md`, `run_log.jsonl` and the eight `<board>.json` files (skip ones already there). Log `finish` before uploading `run_log.jsonl`.
 - Then write the history line (see 0b) and log `finish` (local).
 
 ## 7. Email
@@ -121,8 +123,8 @@ Send with the Gmail connector `send_message` to the user's own address (the acco
 - **Subject:** `Daily job matches – <D Mon YYYY> (<N> new)`
 - **Layout** (inline CSS only; Gmail strips `<style>`): follow `templates/email_template.html` as the reference template.
   1. Header bar: date, N new matches, postings checked, boards searched, number rejected, and the active freshness window ("jobs from the last <max_age_days> days").
-  2. One card per recommended job, best first: score badge (green ≥ 8, blue 7–7.9) + linked title; company · location · source(s) · **posted date (always shown, e.g. "posted 2 days ago · 13 Nov")**; **CV evidence** (2–3 points); **Matched** keywords; **Gaps / Note** (orange); and a **REQUIRED** button at the bottom of each card: `Apply on <apply_via> →` linking to `apply_url`. Button style: `display:inline-block;background:#1e3a5f;color:#ffffff;padding:7px 16px;border-radius:5px;text-decoration:none;font-weight:bold;font-size:13px`. For AllJobs / Drushim / JobMaster / LinkedIn / Indeed add a small grey note after it: "(log in to the board to send your CV)".
-  - Before sending, check that every card has an Apply button and that no `apply_url` points to jobify360 or another mirror. If a job has no valid `apply_url`, fix it (see the table in `subagent_board_prompt.md`) or leave the job out.
+  2. One card per recommended job, best first: score badge (green ≥ 8, blue 7–7.9) + linked title; company · location · source(s) · **posted date (always shown, e.g. "posted 2 days ago · 13 Nov")**; **CV evidence** (2–3 points); **Matched** keywords; **Gaps / Note** (orange); and a **REQUIRED** button at the bottom of each card: `Apply on <apply_via> →` linking to `apply_url`. Button style: `display:inline-block;background:#1e3a5f;color:#ffffff;padding:7px 16px;border-radius:5px;text-decoration:none;font-weight:bold;font-size:13px`. For AllJobs / Drushim / JobMaster / LinkedIn / Indeed / JobKarov / Jobify add a small grey note after it: "(log in to the board to send your CV)".
+  - Before sending, check that every card has an Apply button and that no `apply_url` points to jobify360 or another mirror (only exception: a JobKarov `-jk` ad with `apply_via: "Jobify"`, see the table). If a job has no valid `apply_url`, fix it (see the table in `subagent_board_prompt.md`) or leave the job out.
   3. Footer: top 3 rejection reasons with counts, a pointer to `rejected_log.md`, and a reminder that keywords are edited in `keywords.md`.
 - **No new matches:** send a short email with subject `Daily job matches – <date> (0 new)` and the footer line (postings checked, top rejection reasons).
 - Mark every emailed job as `sent` in the seen list only after `send_message` succeeds.
